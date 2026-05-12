@@ -1,0 +1,1106 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WAP Commission Calculator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&family=Outfit:wght@400;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com"></script>
+<script>
+tailwind.config = {
+  theme: {
+    extend: {
+      colors: {
+        brand: { DEFAULT: '#3DB54A', dark: '#2d8e38', light: '#5fd06b' },
+        gold:  { DEFAULT: '#c9922a', light: '#e8b24e' },
+        dark:  { DEFAULT: '#1a1a1a', 800: '#2a2a2a', 700: '#333', 600: '#444', 500: '#666' }
+      },
+      fontFamily: {
+        thai: ['Sarabun', 'sans-serif'],
+        num:  ['Outfit', 'sans-serif']
+      }
+    }
+  }
+}
+</script>
+<style>
+  * { box-sizing: border-box; }
+  body { font-family: 'Sarabun', sans-serif; background: #f0f2f5; }
+  .font-num { font-family: 'Outfit', sans-serif; }
+
+  /* Tab nav */
+  .tab-btn { transition: all .2s; border-bottom: 3px solid transparent; }
+  .tab-btn.active { border-bottom-color: #3DB54A; color: #3DB54A; }
+  .tab-pane { display: none; }
+  .tab-pane.active { display: block; }
+
+  /* Progress bar */
+  .progress-track { background: #e5e7eb; border-radius: 999px; overflow: hidden; height: 10px; }
+  .progress-fill  { height: 100%; border-radius: 999px; transition: width .4s ease; }
+
+  /* Toast */
+  #toast { position: fixed; bottom: 1.5rem; right: 1.5rem; z-index: 9999; display: flex; flex-direction: column; gap: .5rem; pointer-events: none; }
+  .toast-item { padding: .75rem 1.25rem; border-radius: .75rem; color: #fff; font-weight: 600; opacity: 0; transform: translateY(1rem); transition: all .3s; pointer-events: auto; max-width: 320px; }
+  .toast-item.show { opacity: 1; transform: translateY(0); }
+  .toast-item.success { background: #3DB54A; }
+  .toast-item.error   { background: #ef4444; }
+
+  /* Sales row */
+  .sale-row input { background: #fff; border: 1px solid #d1d5db; border-radius: .5rem; padding: .4rem .6rem; width: 100%; font-family: 'Sarabun', sans-serif; font-size: .875rem; transition: border-color .2s; }
+  .sale-row input:focus { outline: none; border-color: #3DB54A; box-shadow: 0 0 0 2px rgba(61,181,74,.15); }
+  .sale-row input.invalid { border-color: #ef4444 !important; background: #fff5f5; }
+  .sale-row input.invalid:focus { box-shadow: 0 0 0 2px rgba(239,68,68,.15); }
+
+  /* Saved indicator */
+  #saved-indicator { opacity: 0; transform: translateY(-4px); transition: opacity .3s, transform .3s; pointer-events: none; }
+  #saved-indicator.show { opacity: 1; transform: translateY(0); }
+
+  /* Tier rows */
+  .tier-row { display: flex; justify-content: space-between; align-items: center; padding: .5rem .75rem; border-radius: .5rem; margin-bottom: .25rem; }
+  .tier-t1  { background: #f0fdf4; color: #166534; }
+  .tier-t2  { background: #fefce8; color: #854d0e; }
+  .tier-t3  { background: #fef3c7; color: #92400e; border: 1px solid #f59e0b; }
+
+  /* Chart bar */
+  .chart-bar-track { background: #e5e7eb; border-radius: 4px; height: 22px; overflow: hidden; flex: 1; }
+  .chart-bar-fill  { height: 100%; border-radius: 4px; transition: width .6s ease; background: #3DB54A; }
+
+  /* Modal */
+  #modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,.5); z-index: 1000; display: flex; align-items: center; justify-content: center; padding: 1rem; }
+  #modal-overlay.hidden { display: none; }
+  #modal-box { background: #fff; border-radius: 1rem; max-width: 600px; width: 100%; max-height: 80vh; overflow-y: auto; padding: 1.5rem; }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: #f1f1f1; }
+  ::-webkit-scrollbar-thumb { background: #ccc; border-radius: 3px; }
+
+  /* Mobile adjustments */
+  @media (max-width: 640px) {
+    .sale-row { grid-template-columns: 1fr 1fr !important; }
+    .sale-row .col-amount, .sale-row .col-qty { grid-column: span 1; }
+    .sale-row .col-name, .sale-row .col-qt { grid-column: span 2; }
+    .hide-mobile { display: none !important; }
+  }
+
+  /* Print styles */
+  @media print {
+    body { background: #fff !important; }
+    header, #tab-nav, .no-print, #toast, #modal-overlay { display: none !important; }
+    .print-area { display: block !important; }
+    #print-sheet { font-family: 'Sarabun', sans-serif; padding: 20px; }
+    #print-sheet table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    #print-sheet th, #print-sheet td { border: 1px solid #ccc; padding: 6px 8px; text-align: left; }
+    #print-sheet th { background: #f3f4f6; font-weight: 700; }
+    #print-sheet .text-right { text-align: right; }
+    #print-sheet .summary-box { margin-top: 16px; border: 2px solid #3DB54A; border-radius: 8px; padding: 12px; }
+    #print-sheet h2 { font-size: 16px; font-weight: 700; margin-bottom: 4px; }
+    #print-sheet .meta { font-size: 12px; color: #666; margin-bottom: 12px; }
+    main, .tab-pane { display: none !important; }
+    #print-sheet { display: block !important; }
+  }
+</style>
+</head>
+<body class="min-h-screen">
+
+<!-- Header -->
+<header class="bg-dark text-white shadow-lg">
+  <div class="max-w-5xl mx-auto px-4 py-4 flex items-center gap-3">
+    <div class="w-9 h-9 rounded-xl bg-brand flex items-center justify-center font-num font-bold text-sm text-white">W</div>
+    <div>
+      <div class="font-num font-bold text-lg leading-tight">WAP Commission</div>
+      <div class="text-xs text-gray-400">ระบบคำนวณค่าคอมมิชชั่น</div>
+    </div>
+    <div id="saved-indicator" class="ml-auto flex items-center gap-1.5 bg-brand/20 text-brand px-3 py-1 rounded-full text-sm font-semibold">
+      <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+      บันทึกแล้ว
+    </div>
+  </div>
+  <!-- Tabs -->
+  <div class="max-w-5xl mx-auto px-4 flex gap-1 overflow-x-auto pb-px" id="tab-nav">
+    <button class="tab-btn active px-4 py-2 font-medium text-sm whitespace-nowrap text-gray-300" data-tab="exec">Sales Executive</button>
+    <button class="tab-btn px-4 py-2 font-medium text-sm whitespace-nowrap text-gray-300" data-tab="sup">Supervisor</button>
+    <button class="tab-btn px-4 py-2 font-medium text-sm whitespace-nowrap text-gray-300" data-tab="team">Team Override</button>
+    <button class="tab-btn px-4 py-2 font-medium text-sm whitespace-nowrap text-gray-300" data-tab="dashboard">Dashboard</button>
+    <button class="tab-btn px-4 py-2 font-medium text-sm whitespace-nowrap text-gray-300" data-tab="history">ประวัติ</button>
+  </div>
+</header>
+
+<main class="max-w-5xl mx-auto px-4 py-6">
+
+<!-- ===== TAB: EXEC ===== -->
+<div id="tab-exec" class="tab-pane active">
+  <div class="bg-white rounded-2xl shadow-sm p-5">
+    <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+      <div>
+        <h2 class="font-num font-bold text-xl text-dark">Sales Executive</h2>
+        <p class="text-sm text-gray-500">เป้าหมาย ฿1,500,000 / เดือน</p>
+      </div>
+      <div class="flex items-center gap-2">
+        <label class="text-sm text-gray-600">เดือน:</label>
+        <select id="exec-month" class="border border-gray-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:border-brand"></select>
+      </div>
+    </div>
+
+    <!-- Progress -->
+    <div class="mb-5">
+      <div class="flex justify-between text-sm mb-1">
+        <span class="text-gray-600">ยอดขายรวม: <span id="exec-total-display" class="font-num font-bold text-dark">฿0</span></span>
+        <span id="exec-pct-display" class="font-num font-bold text-brand">0%</span>
+      </div>
+      <div class="progress-track">
+        <div id="exec-progress-fill" class="progress-fill bg-brand" style="width:0%"></div>
+      </div>
+      <div class="text-right text-xs text-gray-400 mt-1">เป้า ฿1,500,000</div>
+    </div>
+
+    <!-- Item table -->
+    <div class="mb-3">
+      <div class="grid gap-1 text-xs font-semibold text-gray-500 uppercase mb-2 hide-mobile"
+           style="grid-template-columns: 1.8fr 1.4fr .9fr 1.3fr .6fr auto">
+        <span>ชื่อลูกค้า</span><span>สินค้า/บริการ</span><span>QT No.</span><span>ยอดขาย (฿)</span><span>จำนวน</span><span></span>
+      </div>
+      <div id="exec-rows"></div>
+      <button onclick="addRow('exec')"
+        class="mt-2 text-sm text-brand hover:text-brand-dark font-semibold flex items-center gap-1 transition-colors">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+        เพิ่มรายการ
+      </button>
+    </div>
+
+    <!-- Commission breakdown -->
+    <div class="mt-5 border-t pt-4">
+      <h3 class="text-sm font-semibold text-gray-700 mb-2">รายละเอียดค่าคอมมิชชั่น</h3>
+      <div id="exec-tiers">
+        <div class="tier-row tier-t1"><span class="text-sm">Tier 1: ฿0–฿800,000 × 0.5%</span><span class="font-num font-bold" id="exec-t1">฿0</span></div>
+        <div class="tier-row tier-t2"><span class="text-sm">Tier 2: ฿800,001–฿1,500,000 × 1%</span><span class="font-num font-bold" id="exec-t2">฿0</span></div>
+        <div class="tier-row tier-t3"><span class="text-sm">Tier 3: ฿1,500,001+ × 2% 🏆</span><span class="font-num font-bold" id="exec-t3">฿0</span></div>
+      </div>
+      <div class="mt-3 bg-brand/10 rounded-xl p-4 flex justify-between items-center">
+        <span class="font-semibold text-dark">คอมมิชชั่นรวม</span>
+        <span class="font-num font-extrabold text-2xl text-brand" id="exec-commission">฿0</span>
+      </div>
+    </div>
+
+    <button id="exec-save-btn" onclick="saveRecord('exec')"
+      class="mt-4 w-full bg-brand hover:bg-brand-dark text-white font-bold py-3 rounded-xl transition-colors">
+      บันทึกข้อมูล
+    </button>
+  </div>
+</div>
+
+<!-- ===== TAB: SUPERVISOR ===== -->
+<div id="tab-sup" class="tab-pane">
+  <div class="bg-white rounded-2xl shadow-sm p-5">
+    <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+      <div>
+        <h2 class="font-num font-bold text-xl text-dark">Supervisor</h2>
+        <p class="text-sm text-gray-500">เป้าหมาย ฿2,500,000 / เดือน</p>
+      </div>
+      <div class="flex items-center gap-2">
+        <label class="text-sm text-gray-600">เดือน:</label>
+        <select id="sup-month" class="border border-gray-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:border-brand"></select>
+      </div>
+    </div>
+
+    <div class="mb-5">
+      <div class="flex justify-between text-sm mb-1">
+        <span class="text-gray-600">ยอดขายรวม: <span id="sup-total-display" class="font-num font-bold text-dark">฿0</span></span>
+        <span id="sup-pct-display" class="font-num font-bold text-brand">0%</span>
+      </div>
+      <div class="progress-track">
+        <div id="sup-progress-fill" class="progress-fill bg-brand" style="width:0%"></div>
+      </div>
+      <div class="text-right text-xs text-gray-400 mt-1">เป้า ฿2,500,000</div>
+    </div>
+
+    <div class="mb-3">
+      <div class="grid gap-1 text-xs font-semibold text-gray-500 uppercase mb-2 hide-mobile"
+           style="grid-template-columns: 1.8fr 1.4fr .9fr 1.3fr .6fr auto">
+        <span>ชื่อลูกค้า</span><span>สินค้า/บริการ</span><span>QT No.</span><span>ยอดขาย (฿)</span><span>จำนวน</span><span></span>
+      </div>
+      <div id="sup-rows"></div>
+      <button onclick="addRow('sup')"
+        class="mt-2 text-sm text-brand hover:text-brand-dark font-semibold flex items-center gap-1 transition-colors">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+        เพิ่มรายการ
+      </button>
+    </div>
+
+    <div class="mt-5 border-t pt-4">
+      <h3 class="text-sm font-semibold text-gray-700 mb-2">รายละเอียดค่าคอมมิชชั่น</h3>
+      <div>
+        <div class="tier-row tier-t1"><span class="text-sm">Tier 1: ฿0–฿1,500,000 × 0.5%</span><span class="font-num font-bold" id="sup-t1">฿0</span></div>
+        <div class="tier-row tier-t2"><span class="text-sm">Tier 2: ฿1,500,001–฿2,500,000 × 1%</span><span class="font-num font-bold" id="sup-t2">฿0</span></div>
+        <div class="tier-row tier-t3"><span class="text-sm">Tier 3: ฿2,500,001+ × 2% 🏆</span><span class="font-num font-bold" id="sup-t3">฿0</span></div>
+      </div>
+      <div class="mt-3 bg-brand/10 rounded-xl p-4 flex justify-between items-center">
+        <span class="font-semibold text-dark">คอมมิชชั่นรวม</span>
+        <span class="font-num font-extrabold text-2xl text-brand" id="sup-commission">฿0</span>
+      </div>
+    </div>
+
+    <button onclick="saveRecord('sup')"
+      class="mt-4 w-full bg-brand hover:bg-brand-dark text-white font-bold py-3 rounded-xl transition-colors">
+      บันทึกข้อมูล
+    </button>
+  </div>
+</div>
+
+<!-- ===== TAB: TEAM ===== -->
+<div id="tab-team" class="tab-pane">
+  <div class="bg-white rounded-2xl shadow-sm p-5">
+    <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+      <div>
+        <h2 class="font-num font-bold text-xl text-dark">Team Override</h2>
+        <p class="text-sm text-gray-500">เป้าหมายทีม ฿4,000,000 / เดือน</p>
+      </div>
+      <div class="flex items-center gap-2">
+        <label class="text-sm text-gray-600">เดือน:</label>
+        <select id="team-month" class="border border-gray-300 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:border-brand"></select>
+      </div>
+    </div>
+
+    <!-- Team progress -->
+    <div class="mb-5">
+      <div class="flex justify-between text-sm mb-1">
+        <span class="text-gray-600">ยอดขายรวมทีม: <span id="team-total-display" class="font-num font-bold text-dark">฿0</span></span>
+        <span id="team-pct-display" class="font-num font-bold text-brand">0%</span>
+      </div>
+      <div class="progress-track">
+        <div id="team-progress-fill" class="progress-fill bg-brand" style="width:0%"></div>
+      </div>
+      <div class="text-right text-xs text-gray-400 mt-1">เป้า ฿4,000,000</div>
+    </div>
+
+    <!-- Override rate badge -->
+    <div id="team-rate-badge" class="mb-5 rounded-xl p-3 text-center font-semibold text-sm bg-gray-100 text-gray-500">
+      ต่ำกว่า 80% — ไม่ได้รับ Override
+    </div>
+
+    <div class="grid md:grid-cols-2 gap-6">
+      <!-- Exec sub-section -->
+      <div>
+        <h3 class="font-semibold text-dark mb-2 flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full bg-brand inline-block"></span>
+          Sales Executive
+        </h3>
+        <div id="team-exec-rows"></div>
+        <button onclick="addTeamRow('exec')"
+          class="mt-2 text-sm text-brand hover:text-brand-dark font-semibold flex items-center gap-1">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+          เพิ่มรายการ
+        </button>
+        <div class="mt-2 text-sm text-gray-600">รวม Exec: <span id="team-exec-sub" class="font-num font-bold text-dark">฿0</span></div>
+      </div>
+
+      <!-- Sup sub-section -->
+      <div>
+        <h3 class="font-semibold text-dark mb-2 flex items-center gap-2">
+          <span class="w-2 h-2 rounded-full bg-gold inline-block"></span>
+          Supervisor
+        </h3>
+        <div id="team-sup-rows"></div>
+        <button onclick="addTeamRow('sup')"
+          class="mt-2 text-sm text-brand hover:text-brand-dark font-semibold flex items-center gap-1">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+          เพิ่มรายการ
+        </button>
+        <div class="mt-2 text-sm text-gray-600">รวม Sup: <span id="team-sup-sub" class="font-num font-bold text-dark">฿0</span></div>
+      </div>
+    </div>
+
+    <!-- Override result -->
+    <div class="mt-5 border-t pt-4 grid md:grid-cols-2 gap-3">
+      <div class="bg-brand/10 rounded-xl p-4">
+        <div class="text-sm text-gray-600 mb-1">Team Override Commission</div>
+        <div class="font-num font-extrabold text-2xl text-brand" id="team-override-amt">฿0</div>
+      </div>
+      <div class="bg-gold/10 rounded-xl p-4">
+        <div class="text-sm text-gray-600 mb-1">Coordinator Bonus</div>
+        <div class="font-num font-extrabold text-2xl text-gold" id="team-coord-bonus">฿0</div>
+        <div id="team-coord-detail" class="text-xs text-gray-500 mt-1"></div>
+      </div>
+    </div>
+    <div class="mt-3 bg-dark rounded-xl p-4 flex justify-between items-center">
+      <span class="font-semibold text-white">รวมทั้งหมด</span>
+      <span class="font-num font-extrabold text-2xl text-brand" id="team-total-commission">฿0</span>
+    </div>
+
+    <button onclick="saveRecord('team')"
+      class="mt-4 w-full bg-brand hover:bg-brand-dark text-white font-bold py-3 rounded-xl transition-colors">
+      บันทึกข้อมูล
+    </button>
+  </div>
+</div>
+
+<!-- ===== TAB: DASHBOARD ===== -->
+<div id="tab-dashboard" class="tab-pane">
+  <!-- Metric cards -->
+  <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+    <div class="bg-white rounded-2xl shadow-sm p-4">
+      <div class="text-xs text-gray-500 mb-1">คอมมิชชั่นรวม</div>
+      <div class="font-num font-extrabold text-xl text-brand" id="dash-total-commission">฿0</div>
+    </div>
+    <div class="bg-white rounded-2xl shadow-sm p-4">
+      <div class="text-xs text-gray-500 mb-1">บันทึกทั้งหมด</div>
+      <div class="font-num font-extrabold text-xl text-dark" id="dash-record-count">0</div>
+    </div>
+    <div class="bg-white rounded-2xl shadow-sm p-4">
+      <div class="text-xs text-gray-500 mb-1">Exec ดีที่สุด</div>
+      <div class="font-num font-extrabold text-xl text-dark" id="dash-best-exec">—</div>
+      <div class="text-xs text-gray-400" id="dash-best-exec-month"></div>
+    </div>
+    <div class="bg-white rounded-2xl shadow-sm p-4">
+      <div class="text-xs text-gray-500 mb-1">Sup ดีที่สุด</div>
+      <div class="font-num font-extrabold text-xl text-dark" id="dash-best-sup">—</div>
+      <div class="text-xs text-gray-400" id="dash-best-sup-month"></div>
+    </div>
+  </div>
+
+  <!-- Chart -->
+  <div class="bg-white rounded-2xl shadow-sm p-5 mb-6">
+    <h3 class="font-num font-bold text-lg text-dark mb-4">ยอดขาย 8 รายการล่าสุด</h3>
+    <div id="dash-chart" class="space-y-2"></div>
+    <div id="dash-chart-empty" class="text-center text-gray-400 text-sm py-6 hidden">ยังไม่มีข้อมูล</div>
+  </div>
+
+  <!-- Recent 5 -->
+  <div class="bg-white rounded-2xl shadow-sm p-5">
+    <h3 class="font-num font-bold text-lg text-dark mb-4">รายการล่าสุด 5 รายการ</h3>
+    <div id="dash-recent" class="space-y-2"></div>
+    <div id="dash-recent-empty" class="text-center text-gray-400 text-sm py-6 hidden">ยังไม่มีข้อมูล</div>
+  </div>
+</div>
+
+<!-- ===== TAB: HISTORY ===== -->
+<div id="tab-history" class="tab-pane">
+  <div class="bg-white rounded-2xl shadow-sm p-5">
+    <div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+      <h2 class="font-num font-bold text-xl text-dark">ประวัติการบันทึก</h2>
+      <div class="flex items-center gap-2">
+        <button onclick="exportCSV()" class="text-sm border border-gray-300 rounded-lg px-3 py-1.5 hover:bg-gray-50 transition-colors flex items-center gap-1">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"/></svg>
+          Export CSV
+        </button>
+      </div>
+    </div>
+    <!-- Filter buttons -->
+    <div class="flex gap-2 mb-4 flex-wrap" id="history-filters">
+      <button class="filter-btn active text-sm px-4 py-1.5 rounded-full border border-brand bg-brand text-white font-semibold transition-all" data-filter="all">ทั้งหมด</button>
+      <button class="filter-btn text-sm px-4 py-1.5 rounded-full border border-gray-300 text-gray-600 font-semibold transition-all" data-filter="exec">Exec</button>
+      <button class="filter-btn text-sm px-4 py-1.5 rounded-full border border-gray-300 text-gray-600 font-semibold transition-all" data-filter="sup">Supervisor</button>
+      <button class="filter-btn text-sm px-4 py-1.5 rounded-full border border-gray-300 text-gray-600 font-semibold transition-all" data-filter="team">Team</button>
+    </div>
+    <div id="history-list" class="space-y-2"></div>
+    <div id="history-empty" class="text-center text-gray-400 text-sm py-10 hidden">ยังไม่มีข้อมูล</div>
+  </div>
+</div>
+
+</main>
+
+<!-- Print sheet (hidden on screen, shown on print) -->
+<div id="print-sheet" style="display:none"></div>
+
+<!-- Toast container -->
+<div id="toast"></div>
+
+<!-- Modal -->
+<div id="modal-overlay" class="hidden" onclick="closeModal(event)">
+  <div id="modal-box">
+    <div class="flex justify-between items-start mb-4">
+      <h3 class="font-num font-bold text-xl text-dark" id="modal-title"></h3>
+      <button onclick="closeModal()" class="text-gray-400 hover:text-gray-600 text-2xl leading-none">&times;</button>
+    </div>
+    <div id="modal-content"></div>
+  </div>
+</div>
+
+<script>
+// =====================
+// Utilities
+// =====================
+const fmt = n => '฿' + Math.round(Number(n) || 0).toLocaleString('th-TH');
+const pct = (val, target) => Math.min((val / target) * 100, 100).toFixed(1);
+
+function thaiMonth(m) {
+  if (!m) return '';
+  const [y, mo] = m.split('-');
+  const months = ['ม.ค.','ก.พ.','มี.ค.','เม.ย.','พ.ค.','มิ.ย.','ก.ค.','ส.ค.','ก.ย.','ต.ค.','พ.ย.','ธ.ค.'];
+  return `${months[parseInt(mo)-1]} ${parseInt(y)+543}`;
+}
+
+function roleThai(role) {
+  return { exec: 'Sales Executive', sup: 'Supervisor', team: 'Team Override' }[role] || role;
+}
+
+function roleIcon(role) {
+  return { exec: '👤', sup: '👔', team: '👥' }[role] || '📋';
+}
+
+// =====================
+// Month selector setup
+// =====================
+function buildMonthOptions() {
+  const now = new Date();
+  const options = [];
+  for (let i = 0; i < 18; i++) {
+    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    const val = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;
+    options.push({ val, label: thaiMonth(val) });
+  }
+  return options;
+}
+
+function initMonthSelects() {
+  const opts = buildMonthOptions();
+  ['exec-month','sup-month','team-month'].forEach(id => {
+    const sel = document.getElementById(id);
+    sel.innerHTML = opts.map((o,i) => `<option value="${o.val}"${i===0?' selected':''}>${o.label}</option>`).join('');
+  });
+}
+
+// =====================
+// Commission calculations (JS mirrors of server-side)
+// =====================
+function calcExec(total) {
+  if (total <= 0) return { t1:0, t2:0, t3:0, total:0 };
+  const t1 = Math.round(Math.min(total, 800000) * 0.005);
+  const t2 = total > 800000 ? Math.round(Math.min(total-800000, 700000) * 0.01) : 0;
+  const t3 = total > 1500000 ? Math.round((total-1500000) * 0.02) : 0;
+  return { t1, t2, t3, total: t1+t2+t3 };
+}
+
+function calcSup(total) {
+  if (total <= 0) return { t1:0, t2:0, t3:0, total:0 };
+  const t1 = Math.round(Math.min(total, 1500000) * 0.005);
+  const t2 = total > 1500000 ? Math.round(Math.min(total-1500000, 1000000) * 0.01) : 0;
+  const t3 = total > 2500000 ? Math.round((total-2500000) * 0.02) : 0;
+  return { t1, t2, t3, total: t1+t2+t3 };
+}
+
+function calcTeamOverride(teamTotal) {
+  if (teamTotal < 3200000) return { commission:0, rate:0, label:'ต่ำกว่า 80% — ไม่ได้รับ Override', color:'bg-gray-100 text-gray-500' };
+  if (teamTotal <= 4000000) return { commission: Math.round(teamTotal*0.005), rate:0.5, label:'80–100% ของเป้า → 0.5%', color:'bg-blue-50 text-blue-700' };
+  if (teamTotal <= 5200000) return { commission: Math.round(teamTotal*0.007), rate:0.7, label:'100–130% ของเป้า → 0.7%', color:'bg-brand/10 text-brand-dark' };
+  return { commission: Math.round(teamTotal*0.01), rate:1.0, label:'130%+ ของเป้า → 1.0% (Max) 🏆', color:'bg-gold/10 text-gold' };
+}
+
+function calcCoordBonus(execSales, supSales) {
+  let bonus = 0;
+  const details = [];
+  if (execSales >= 1500000) { bonus += 1500; details.push('Exec ถึงเป้า +฿1,500'); }
+  if (supSales >= 2500000) { bonus += 1500; details.push('Sup ถึงเป้า +฿1,500'); }
+  if (!details.length) details.push('ยังไม่ถึงเป้า');
+  return { bonus, detail: details.join(', ') };
+}
+
+// =====================
+// Input validation helpers
+// =====================
+function validateAmountInput(input) {
+  const val = parseFloat(input.value);
+  const ok = !isNaN(val) && val > 0;
+  input.classList.toggle('invalid', input.value !== '' && !ok);
+  return ok;
+}
+
+function validateQtyInput(input) {
+  const val = parseInt(input.value);
+  const ok = !isNaN(val) && val >= 1;
+  input.classList.toggle('invalid', input.value !== '' && !ok);
+  return ok;
+}
+
+function validateAllRows(containerId) {
+  let valid = true;
+  const rows = document.querySelectorAll(`#${containerId} .sale-row`);
+  rows.forEach(row => {
+    const inputs = row.querySelectorAll('input');
+    const amtOk = validateAmountInput(inputs[3]);
+    const qtyOk = validateQtyInput(inputs[4]);
+    if (!amtOk || !qtyOk) valid = false;
+  });
+  return valid;
+}
+
+// =====================
+// Row management
+// =====================
+let execRows = [], supRows = [], teamExecRows = [], teamSupRows = [];
+
+function makeRowEl(id, role, isTeam) {
+  const div = document.createElement('div');
+  div.className = 'sale-row grid gap-2 mb-2 items-center';
+  div.style.gridTemplateColumns = '1.8fr 1.4fr .9fr 1.3fr .6fr auto';
+  div.dataset.rowId = id;
+  div.innerHTML = `
+    <input type="text" placeholder="ชื่อลูกค้า" class="col-name" oninput="recalc('${role}',${isTeam})">
+    <input type="text" placeholder="สินค้า/บริการ" oninput="recalc('${role}',${isTeam})">
+    <input type="text" placeholder="QT-XXXX" class="col-qt font-mono text-xs" oninput="recalc('${role}',${isTeam})">
+    <input type="number" placeholder="ยอด" min="1" step="1" class="col-amount"
+      oninput="validateAmountInput(this);recalc('${role}',${isTeam})"
+      onblur="validateAmountInput(this)">
+    <input type="number" placeholder="จำนวน" min="1" step="1" value="1" class="col-qty"
+      oninput="validateQtyInput(this);recalc('${role}',${isTeam})"
+      onblur="validateQtyInput(this)">
+    <button onclick="removeRow('${role}',${isTeam},${id})" class="text-red-400 hover:text-red-600 p-1 transition-colors" title="ลบ">
+      <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+    </button>`;
+  return div;
+}
+
+function addRow(role) {
+  const rows = role === 'exec' ? execRows : supRows;
+  const id = Date.now();
+  rows.push(id);
+  const container = document.getElementById(role + '-rows');
+  container.appendChild(makeRowEl(id, role, false));
+  recalc(role, false);
+}
+
+function addTeamRow(subRole) {
+  const rows = subRole === 'exec' ? teamExecRows : teamSupRows;
+  const id = Date.now();
+  rows.push(id);
+  const container = document.getElementById('team-' + subRole + '-rows');
+  container.appendChild(makeRowEl(id, subRole, true));
+  recalcTeam();
+}
+
+function removeRow(role, isTeam, id) {
+  if (isTeam) {
+    if (role === 'exec') teamExecRows = teamExecRows.filter(r => r !== id);
+    else teamSupRows = teamSupRows.filter(r => r !== id);
+    document.querySelector(`#team-${role}-rows [data-row-id="${id}"]`)?.remove();
+    recalcTeam();
+  } else {
+    if (role === 'exec') execRows = execRows.filter(r => r !== id);
+    else supRows = supRows.filter(r => r !== id);
+    document.querySelector(`#${role}-rows [data-row-id="${id}"]`)?.remove();
+    recalc(role, false);
+  }
+}
+
+function getRowsData(containerId) {
+  const items = [];
+  const rows = document.querySelectorAll(`#${containerId} .sale-row`);
+  rows.forEach(row => {
+    const inputs = row.querySelectorAll('input');
+    const amount = parseFloat(inputs[3].value) || 0;
+    const qty    = parseInt(inputs[4].value) || 1;
+    items.push({
+      customer_name: inputs[0].value,
+      product:       inputs[1].value,
+      qt:            inputs[2].value,
+      amount,
+      quantity: qty
+    });
+  });
+  return items;
+}
+
+function sumItems(items) {
+  return items.reduce((s, it) => s + (it.amount * it.quantity), 0);
+}
+
+// =====================
+// Recalc functions
+// =====================
+function recalc(role, isTeam) {
+  if (isTeam) { recalcTeam(); return; }
+  const items = getRowsData(role + '-rows');
+  const total = sumItems(items);
+  const TARGET = role === 'exec' ? 1500000 : 2500000;
+  const result = role === 'exec' ? calcExec(total) : calcSup(total);
+
+  document.getElementById(role + '-total-display').textContent = fmt(total);
+  const p = Math.min((total / TARGET) * 100, 100);
+  document.getElementById(role + '-progress-fill').style.width = p + '%';
+  document.getElementById(role + '-pct-display').textContent = ((total / TARGET) * 100).toFixed(1) + '%';
+
+  if (role === 'exec') {
+    document.getElementById('exec-t1').textContent = fmt(result.t1);
+    document.getElementById('exec-t2').textContent = fmt(result.t2);
+    document.getElementById('exec-t3').textContent = fmt(result.t3);
+    document.getElementById('exec-commission').textContent = fmt(result.total);
+  } else {
+    document.getElementById('sup-t1').textContent = fmt(result.t1);
+    document.getElementById('sup-t2').textContent = fmt(result.t2);
+    document.getElementById('sup-t3').textContent = fmt(result.t3);
+    document.getElementById('sup-commission').textContent = fmt(result.total);
+  }
+}
+
+function recalcTeam() {
+  const execItems = getRowsData('team-exec-rows');
+  const supItems = getRowsData('team-sup-rows');
+  const execTotal = sumItems(execItems);
+  const supTotal = sumItems(supItems);
+  const teamTotal = execTotal + supTotal;
+
+  document.getElementById('team-exec-sub').textContent = fmt(execTotal);
+  document.getElementById('team-sup-sub').textContent = fmt(supTotal);
+  document.getElementById('team-total-display').textContent = fmt(teamTotal);
+
+  const p = Math.min((teamTotal / 4000000) * 100, 100);
+  document.getElementById('team-progress-fill').style.width = p + '%';
+  document.getElementById('team-pct-display').textContent = ((teamTotal / 4000000) * 100).toFixed(1) + '%';
+
+  const override = calcTeamOverride(teamTotal);
+  const badge = document.getElementById('team-rate-badge');
+  badge.className = `mb-5 rounded-xl p-3 text-center font-semibold text-sm ${override.color}`;
+  badge.textContent = override.label;
+
+  const coord = calcCoordBonus(execTotal, supTotal);
+  document.getElementById('team-override-amt').textContent = fmt(override.commission);
+  document.getElementById('team-coord-bonus').textContent = fmt(coord.bonus);
+  document.getElementById('team-coord-detail').textContent = coord.detail;
+  document.getElementById('team-total-commission').textContent = fmt(override.commission + coord.bonus);
+}
+
+// =====================
+// Saved indicator
+// =====================
+let _savedTimer = null;
+function showSavedIndicator() {
+  const el = document.getElementById('saved-indicator');
+  el.classList.add('show');
+  clearTimeout(_savedTimer);
+  _savedTimer = setTimeout(() => el.classList.remove('show'), 3000);
+}
+
+// =====================
+// Save record
+// =====================
+async function saveRecord(role) {
+  let body, totalSales;
+
+  if (role === 'team') {
+    // Validate both sub-sections
+    const execValid = validateAllRows('team-exec-rows');
+    const supValid  = validateAllRows('team-sup-rows');
+    if (!execValid || !supValid) {
+      showToast('กรุณากรอกยอดขายให้ถูกต้อง (ต้องมากกว่า 0)', 'error');
+      return;
+    }
+    const execItems = getRowsData('team-exec-rows');
+    const supItems  = getRowsData('team-sup-rows');
+    const execTotal = sumItems(execItems);
+    const supTotal  = sumItems(supItems);
+    totalSales = execTotal + supTotal;
+    if (totalSales === 0) {
+      showToast('ยอดขายรวมต้องมากกว่า ฿0 ก่อนบันทึก', 'error');
+      return;
+    }
+    body = {
+      role: 'team',
+      month: document.getElementById('team-month').value,
+      exec_sales: execTotal,
+      sup_sales: supTotal,
+      items: [...execItems, ...supItems]
+    };
+  } else {
+    if (!validateAllRows(role + '-rows')) {
+      showToast('กรุณากรอกยอดขายให้ถูกต้อง (ต้องมากกว่า 0)', 'error');
+      return;
+    }
+    const items = getRowsData(role + '-rows');
+    totalSales = sumItems(items);
+    if (totalSales === 0) {
+      showToast('ยอดขายรวมต้องมากกว่า ฿0 ก่อนบันทึก', 'error');
+      return;
+    }
+    body = { role, month: document.getElementById(role + '-month').value, items };
+  }
+
+  try {
+    const res = await fetch('/api/records', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'เกิดข้อผิดพลาด');
+    showToast('บันทึกข้อมูลสำเร็จ', 'success');
+    showSavedIndicator();
+    if (document.querySelector('.tab-btn[data-tab="dashboard"]').classList.contains('active') ||
+        document.querySelector('.tab-btn[data-tab="history"]').classList.contains('active')) {
+      loadDashboard();
+      loadHistory();
+    }
+  } catch (e) {
+    showToast(e.message, 'error');
+  }
+}
+
+// =====================
+// Dashboard
+// =====================
+async function loadDashboard() {
+  const [sumRes, recRes] = await Promise.all([
+    fetch('/api/summary').then(r => r.json()),
+    fetch('/api/records').then(r => r.json())
+  ]);
+
+  document.getElementById('dash-total-commission').textContent = fmt(sumRes.totalCommission);
+  document.getElementById('dash-record-count').textContent = sumRes.recordCount;
+
+  if (sumRes.bestExec) {
+    document.getElementById('dash-best-exec').textContent = fmt(sumRes.bestExec.commission);
+    document.getElementById('dash-best-exec-month').textContent = thaiMonth(sumRes.bestExec.month);
+  }
+  if (sumRes.bestSup) {
+    document.getElementById('dash-best-sup').textContent = fmt(sumRes.bestSup.commission);
+    document.getElementById('dash-best-sup-month').textContent = thaiMonth(sumRes.bestSup.month);
+  }
+
+  // Chart
+  const chart = document.getElementById('dash-chart');
+  const chartEmpty = document.getElementById('dash-chart-empty');
+  const recent8 = sumRes.recent8 || [];
+  if (!recent8.length) {
+    chart.innerHTML = '';
+    chartEmpty.classList.remove('hidden');
+  } else {
+    chartEmpty.classList.add('hidden');
+    const maxSales = Math.max(...recent8.map(r => Number(r.total_sales)));
+    chart.innerHTML = recent8.map(r => {
+      const w = maxSales > 0 ? (Number(r.total_sales) / maxSales * 100).toFixed(1) : 0;
+      const color = r.role === 'exec' ? '#3DB54A' : r.role === 'sup' ? '#c9922a' : '#3b82f6';
+      return `<div class="flex items-center gap-3 text-sm">
+        <span class="w-24 text-right text-gray-500 shrink-0">${thaiMonth(r.month)}</span>
+        <div class="chart-bar-track">
+          <div class="chart-bar-fill" style="width:${w}%;background:${color}"></div>
+        </div>
+        <span class="font-num font-bold shrink-0 w-28 text-right">${fmt(r.total_sales)}</span>
+        <span class="text-xs text-gray-400 shrink-0">${roleThai(r.role)}</span>
+      </div>`;
+    }).join('');
+  }
+
+  // Recent 5
+  const recent = document.getElementById('dash-recent');
+  const recEmpty = document.getElementById('dash-recent-empty');
+  const all = Array.isArray(recRes) ? recRes.slice(0, 5) : [];
+  if (!all.length) {
+    recent.innerHTML = '';
+    recEmpty.classList.remove('hidden');
+  } else {
+    recEmpty.classList.add('hidden');
+    recent.innerHTML = all.map(r => `
+      <div class="flex items-center gap-3 p-3 rounded-xl hover:bg-gray-50 cursor-pointer transition-colors" onclick="showDetail(${r.id})">
+        <span class="text-xl">${roleIcon(r.role)}</span>
+        <div class="flex-1 min-w-0">
+          <div class="font-semibold text-dark text-sm">${roleThai(r.role)}</div>
+          <div class="text-xs text-gray-500">${thaiMonth(r.month)}</div>
+        </div>
+        <div class="text-right">
+          <div class="font-num font-bold text-sm">${fmt(r.total_sales)}</div>
+          <div class="text-xs text-brand font-semibold">${fmt(r.commission)}</div>
+        </div>
+      </div>`).join('');
+  }
+}
+
+// =====================
+// History
+// =====================
+let allRecords = [];
+let historyFilter = 'all';
+
+async function loadHistory() {
+  const res = await fetch('/api/records');
+  allRecords = await res.json();
+  renderHistory();
+}
+
+function renderHistory() {
+  const filtered = historyFilter === 'all' ? allRecords : allRecords.filter(r => r.role === historyFilter);
+  const list = document.getElementById('history-list');
+  const empty = document.getElementById('history-empty');
+
+  if (!filtered.length) {
+    list.innerHTML = '';
+    empty.classList.remove('hidden');
+    return;
+  }
+  empty.classList.add('hidden');
+  list.innerHTML = filtered.map(r => `
+    <div class="flex items-center gap-3 p-3 rounded-xl border border-gray-100 hover:border-brand/30 hover:bg-gray-50 transition-all cursor-pointer" onclick="showDetail(${r.id})">
+      <span class="text-2xl">${roleIcon(r.role)}</span>
+      <div class="flex-1 min-w-0">
+        <div class="font-semibold text-dark">${roleThai(r.role)} — ${thaiMonth(r.month)}</div>
+        <div class="text-sm text-gray-500">ยอดขาย ${fmt(r.total_sales)}</div>
+      </div>
+      <div class="text-right mr-2">
+        <div class="font-num font-bold text-lg text-brand">${fmt(r.commission)}</div>
+        <div class="text-xs text-gray-400">คอมมิชชั่น</div>
+      </div>
+      <button onclick="event.stopPropagation();printRecord(${r.id})" class="text-gray-400 hover:text-dark p-2 transition-colors" title="พิมพ์ PDF">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+      </button>
+      <button onclick="deleteRecord(event,${r.id})" class="text-red-400 hover:text-red-600 p-2 transition-colors" title="ลบ">
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"/></svg>
+      </button>
+    </div>`).join('');
+}
+
+document.getElementById('history-filters').addEventListener('click', e => {
+  const btn = e.target.closest('.filter-btn');
+  if (!btn) return;
+  document.querySelectorAll('.filter-btn').forEach(b => {
+    b.classList.remove('active','bg-brand','text-white','border-brand');
+    b.classList.add('border-gray-300','text-gray-600');
+  });
+  btn.classList.add('active','bg-brand','text-white','border-brand');
+  btn.classList.remove('border-gray-300','text-gray-600');
+  historyFilter = btn.dataset.filter;
+  renderHistory();
+});
+
+async function deleteRecord(e, id) {
+  e.stopPropagation();
+  if (!confirm('ยืนยันการลบบันทึกนี้?')) return;
+  const res = await fetch('/api/records/' + id, { method: 'DELETE' });
+  if (res.ok) {
+    showToast('ลบข้อมูลสำเร็จ', 'success');
+    allRecords = allRecords.filter(r => r.id !== id);
+    renderHistory();
+    loadDashboard();
+  } else {
+    showToast('เกิดข้อผิดพลาดในการลบ', 'error');
+  }
+}
+
+// =====================
+// Modal detail
+// =====================
+async function showDetail(id) {
+  const res = await fetch('/api/records/' + id);
+  if (!res.ok) return;
+  const r = await res.json();
+
+  document.getElementById('modal-title').textContent = `${roleIcon(r.role)} ${roleThai(r.role)} — ${thaiMonth(r.month)}`;
+
+  const items = r.items || [];
+  const itemRows = items.length
+    ? `<table class="w-full text-sm border-collapse mt-3">
+        <thead><tr class="bg-gray-50">
+          <th class="text-left p-2 font-semibold text-gray-600">ลูกค้า</th>
+          <th class="text-left p-2 font-semibold text-gray-600">สินค้า</th>
+          <th class="text-left p-2 font-semibold text-gray-600">QT No.</th>
+          <th class="text-right p-2 font-semibold text-gray-600">ยอด</th>
+          <th class="text-right p-2 font-semibold text-gray-600">จำนวน</th>
+          <th class="text-right p-2 font-semibold text-gray-600">รวม</th>
+        </tr></thead>
+        <tbody>${items.map(it => `<tr class="border-t">
+          <td class="p-2">${it.customer_name || '—'}</td>
+          <td class="p-2">${it.product || '—'}</td>
+          <td class="p-2 font-mono text-xs text-gray-500">${it.qt || '—'}</td>
+          <td class="p-2 text-right font-num">${fmt(it.amount)}</td>
+          <td class="p-2 text-right font-num">${it.quantity}</td>
+          <td class="p-2 text-right font-num font-bold">${fmt(it.amount * it.quantity)}</td>
+        </tr>`).join('')}</tbody>
+      </table>`
+    : '<p class="text-gray-400 text-sm mt-2">ไม่มีรายการสินค้า</p>';
+
+  document.getElementById('modal-content').innerHTML = `
+    <div class="grid grid-cols-2 gap-3 mb-4">
+      <div class="bg-gray-50 rounded-xl p-3">
+        <div class="text-xs text-gray-500">ยอดขายรวม</div>
+        <div class="font-num font-bold text-lg">${fmt(r.total_sales)}</div>
+      </div>
+      <div class="bg-brand/10 rounded-xl p-3">
+        <div class="text-xs text-gray-500">คอมมิชชั่น</div>
+        <div class="font-num font-bold text-lg text-brand">${fmt(r.commission)}</div>
+      </div>
+    </div>
+    <div class="text-xs text-gray-400 mb-3">บันทึกเมื่อ: ${new Date(r.created_at).toLocaleString('th-TH')}</div>
+    <div class="flex justify-between items-center mb-1">
+      <h4 class="font-semibold text-dark text-sm">รายการขาย</h4>
+      <button onclick="printRecord(${r.id})"
+        class="no-print flex items-center gap-1.5 text-sm bg-dark text-white px-3 py-1.5 rounded-lg hover:bg-dark-800 transition-colors">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"/></svg>
+        พิมพ์ PDF
+      </button>
+    </div>
+    ${itemRows}`;
+
+  document.getElementById('modal-overlay').classList.remove('hidden');
+}
+
+function closeModal(e) {
+  if (!e || e.target === document.getElementById('modal-overlay')) {
+    document.getElementById('modal-overlay').classList.add('hidden');
+  }
+}
+
+// =====================
+// Print to PDF
+// =====================
+async function printRecord(id) {
+  const res = await fetch('/api/records/' + id);
+  if (!res.ok) return;
+  const r = await res.json();
+  const items = r.items || [];
+
+  const commissionBreakdown = (() => {
+    if (r.role === 'exec') {
+      const c = calcExec(r.total_sales);
+      return `
+        <tr><td>Tier 1 (฿0–฿800,000 × 0.5%)</td><td class="text-right">${fmt(c.t1)}</td></tr>
+        <tr><td>Tier 2 (฿800,001–฿1,500,000 × 1%)</td><td class="text-right">${fmt(c.t2)}</td></tr>
+        <tr><td>Tier 3 (฿1,500,001+ × 2%)</td><td class="text-right">${fmt(c.t3)}</td></tr>`;
+    }
+    if (r.role === 'sup') {
+      const c = calcSup(r.total_sales);
+      return `
+        <tr><td>Tier 1 (฿0–฿1,500,000 × 0.5%)</td><td class="text-right">${fmt(c.t1)}</td></tr>
+        <tr><td>Tier 2 (฿1,500,001–฿2,500,000 × 1%)</td><td class="text-right">${fmt(c.t2)}</td></tr>
+        <tr><td>Tier 3 (฿2,500,001+ × 2%)</td><td class="text-right">${fmt(c.t3)}</td></tr>`;
+    }
+    const ov = calcTeamOverride(r.total_sales);
+    return `<tr><td>Team Override (${ov.rate ? (ov.rate*100).toFixed(1)+'%' : 'ต่ำกว่าเกณฑ์'})</td><td class="text-right">${fmt(ov.commission)}</td></tr>`;
+  })();
+
+  const itemsHtml = items.length ? items.map((it, i) => `
+    <tr>
+      <td>${i+1}</td>
+      <td>${it.customer_name || '—'}</td>
+      <td>${it.product || '—'}</td>
+      <td style="font-family:monospace;font-size:11px">${it.qt || '—'}</td>
+      <td class="text-right">${fmt(it.amount)}</td>
+      <td class="text-right">${it.quantity}</td>
+      <td class="text-right"><b>${fmt(it.amount * it.quantity)}</b></td>
+    </tr>`).join('') : '<tr><td colspan="7" style="text-align:center;color:#999">ไม่มีรายการ</td></tr>';
+
+  document.getElementById('print-sheet').innerHTML = `
+    <div style="padding:24px;font-family:'Sarabun',sans-serif;max-width:800px;margin:0 auto">
+      <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:16px;border-bottom:2px solid #3DB54A;padding-bottom:12px">
+        <div>
+          <div style="font-size:20px;font-weight:700;color:#1a1a1a">WAP Commission Calculator</div>
+          <div style="font-size:13px;color:#666">ใบสรุปค่าคอมมิชชั่น</div>
+        </div>
+        <div style="text-align:right;font-size:12px;color:#666">
+          <div><b>ประเภท:</b> ${roleThai(r.role)}</div>
+          <div><b>เดือน:</b> ${thaiMonth(r.month)}</div>
+          <div><b>พิมพ์เมื่อ:</b> ${new Date().toLocaleDateString('th-TH')}</div>
+        </div>
+      </div>
+
+      <h3 style="font-size:14px;font-weight:700;margin-bottom:8px;color:#1a1a1a">รายการขาย</h3>
+      <table style="width:100%;border-collapse:collapse;font-size:12px;margin-bottom:16px">
+        <thead>
+          <tr style="background:#f3f4f6">
+            <th style="padding:6px 8px;border:1px solid #e5e7eb;text-align:left">#</th>
+            <th style="padding:6px 8px;border:1px solid #e5e7eb;text-align:left">ลูกค้า</th>
+            <th style="padding:6px 8px;border:1px solid #e5e7eb;text-align:left">สินค้า/บริการ</th>
+            <th style="padding:6px 8px;border:1px solid #e5e7eb;text-align:left">QT No.</th>
+            <th style="padding:6px 8px;border:1px solid #e5e7eb;text-align:right">ยอดขาย</th>
+            <th style="padding:6px 8px;border:1px solid #e5e7eb;text-align:right">จำนวน</th>
+            <th style="padding:6px 8px;border:1px solid #e5e7eb;text-align:right">รวม</th>
+          </tr>
+        </thead>
+        <tbody>${itemsHtml}</tbody>
+        <tfoot>
+          <tr style="background:#f9fafb;font-weight:700">
+            <td colspan="6" style="padding:6px 8px;border:1px solid #e5e7eb;text-align:right">ยอดขายรวม</td>
+            <td style="padding:6px 8px;border:1px solid #e5e7eb;text-align:right">${fmt(r.total_sales)}</td>
+          </tr>
+        </tfoot>
+      </table>
+
+      <h3 style="font-size:14px;font-weight:700;margin-bottom:8px;color:#1a1a1a">การคำนวณค่าคอมมิชชั่น</h3>
+      <table style="width:100%;border-collapse:collapse;font-size:12px;margin-bottom:16px">
+        <thead>
+          <tr style="background:#f3f4f6">
+            <th style="padding:6px 8px;border:1px solid #e5e7eb;text-align:left">รายการ</th>
+            <th style="padding:6px 8px;border:1px solid #e5e7eb;text-align:right">จำนวนเงิน</th>
+          </tr>
+        </thead>
+        <tbody>${commissionBreakdown}</tbody>
+        <tfoot>
+          <tr style="background:#f0fdf4;font-weight:700;color:#166534">
+            <td style="padding:8px;border:2px solid #3DB54A;text-align:right;font-size:14px">คอมมิชชั่นรวม</td>
+            <td style="padding:8px;border:2px solid #3DB54A;text-align:right;font-size:16px">${fmt(r.commission)}</td>
+          </tr>
+        </tfoot>
+      </table>
+
+      <div style="font-size:11px;color:#999;text-align:right;border-top:1px solid #e5e7eb;padding-top:8px">
+        บันทึกเมื่อ: ${new Date(r.created_at).toLocaleString('th-TH')} &nbsp;|&nbsp; WAP Commission Calculator
+      </div>
+    </div>`;
+
+  document.getElementById('print-sheet').style.display = 'block';
+  window.print();
+  document.getElementById('print-sheet').style.display = 'none';
+}
+
+// =====================
+// CSV Export
+// =====================
+function exportCSV() {
+  if (!allRecords.length) { showToast('ไม่มีข้อมูลสำหรับ Export', 'error'); return; }
+  const header = 'Role,Month,Total Sales,Commission,Created At';
+  const rows = allRecords.map(r =>
+    [roleThai(r.role), r.month, r.total_sales, r.commission, r.created_at].join(',')
+  );
+  const csv = [header, ...rows].join('\n');
+  const blob = new Blob(['﻿' + csv], { type: 'text/csv;charset=utf-8;' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href = url;
+  a.download = `commission_export_${new Date().toISOString().slice(0,10)}.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+  showToast('Export CSV สำเร็จ', 'success');
+}
+
+// =====================
+// Toast
+// =====================
+function showToast(msg, type = 'success') {
+  const container = document.getElementById('toast');
+  const el = document.createElement('div');
+  el.className = `toast-item ${type}`;
+  el.textContent = msg;
+  container.appendChild(el);
+  requestAnimationFrame(() => { requestAnimationFrame(() => el.classList.add('show')); });
+  setTimeout(() => {
+    el.classList.remove('show');
+    setTimeout(() => el.remove(), 300);
+  }, 3000);
+}
+
+// =====================
+// Tab navigation
+// =====================
+document.getElementById('tab-nav').addEventListener('click', e => {
+  const btn = e.target.closest('.tab-btn');
+  if (!btn) return;
+  const tab = btn.dataset.tab;
+
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+
+  btn.classList.add('active');
+  document.getElementById('tab-' + tab).classList.add('active');
+
+  if (tab === 'dashboard') loadDashboard();
+  if (tab === 'history') loadHistory();
+});
+
+// =====================
+// Init
+// =====================
+initMonthSelects();
+addRow('exec');
+addRow('sup');
+addTeamRow('exec');
+addTeamRow('sup');
+</script>
+</body>
+</html>
